@@ -1,0 +1,544 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+const IndividualTasks = () => {
+  const navigate = useNavigate();
+  const currentUser = 'John Doe'; // This would come from auth context
+
+  const [tasks, setTasks] = useState([
+    {
+      id: 1,
+      title: 'Complete Annual Training',
+      description: 'Complete mandatory annual compliance training modules',
+      assignedBy: 'HR Department',
+      priority: 'Medium',
+      dueDate: '2025-11-10',
+      status: 'pending',
+      type: 'oneTime',
+      startDate: '2025-11-01',
+    },
+    {
+      id: 2,
+      title: 'Submit Timesheet',
+      description: 'Submit weekly timesheet for approval',
+      assignedBy: 'Admin',
+      priority: 'High',
+      dueDate: '2025-11-08',
+      status: 'in-progress',
+      type: 'repetitive',
+      startDate: '2025-11-04',
+    },
+    {
+      id: 3,
+      title: 'Performance Self-Assessment',
+      description: 'Complete quarterly performance self-assessment form',
+      assignedBy: 'Manager',
+      priority: 'High',
+      dueDate: '2025-11-15',
+      status: 'pending',
+      type: 'oneTime',
+      startDate: '2025-11-01',
+    },
+  ]);
+
+  const [selectedTask, setSelectedTask] = useState(null);
+  const [actionType, setActionType] = useState('');
+  const [actionNote, setActionNote] = useState('');
+  const [extensionDate, setExtensionDate] = useState('');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [showTaskChat, setShowTaskChat] = useState(false);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [newMessage, setNewMessage] = useState('');
+
+  const handleTaskSelect = (task) => {
+    setSelectedTask(task);
+    setActionType('');
+    setActionNote('');
+    setExtensionDate('');
+    setShowTaskChat(false);
+    // Load chat messages for this task
+    loadTaskChatMessages(task.id);
+  };
+
+  const loadTaskChatMessages = (taskId) => {
+    const savedMessages = localStorage.getItem(`individualTaskChat_${taskId}`);
+    if (savedMessages) {
+      setChatMessages(JSON.parse(savedMessages));
+    } else {
+      setChatMessages([]);
+    }
+  };
+
+  const handleSendMessage = () => {
+    if (!newMessage.trim() || !selectedTask) return;
+
+    const message = {
+      id: Date.now(),
+      text: newMessage,
+      sender: currentUser,
+      timestamp: new Date().toLocaleString(),
+      taskId: selectedTask.id
+    };
+
+    const updatedMessages = [...chatMessages, message];
+    setChatMessages(updatedMessages);
+
+    // Save to localStorage with different key for individual tasks
+    localStorage.setItem(`individualTaskChat_${selectedTask.id}`, JSON.stringify(updatedMessages));
+
+    setNewMessage('');
+  };
+
+  const handleOpenTaskChat = (task, e) => {
+    e.stopPropagation(); // Prevent task selection
+    setSelectedTask(task);
+    loadTaskChatMessages(task.id);
+    setShowTaskChat(true);
+  };
+
+  const handleStartTask = () => {
+    if (!selectedTask) return;
+    
+    setTasks(
+      tasks.map((t) =>
+        t.id === selectedTask.id ? { ...t, status: 'in-progress' } : t
+      )
+    );
+    alert('Task started successfully!');
+    setSelectedTask({ ...selectedTask, status: 'in-progress' });
+  };
+
+  const handleCompleteTask = () => {
+    if (!selectedTask) return;
+
+    setTasks(
+      tasks.map((t) =>
+        t.id === selectedTask.id ? { ...t, status: 'completed' } : t
+      )
+    );
+    alert('Task marked as completed! Waiting for approval.');
+    setSelectedTask(null);
+  };
+
+  const handleRequestExtension = () => {
+    if (!extensionDate) {
+      alert('Please select an extension date');
+      return;
+    }
+    if (!actionNote.trim()) {
+      alert('Please provide a reason for extension');
+      return;
+    }
+
+    setTasks(
+      tasks.map((t) =>
+        t.id === selectedTask.id
+          ? { ...t, status: 'extension-requested', dueDate: extensionDate }
+          : t
+      )
+    );
+    alert('Extension request submitted successfully!');
+    setSelectedTask(null);
+    setActionType('');
+    setActionNote('');
+    setExtensionDate('');
+  };
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'pending':
+        return 'bg-yellow-100 text-yellow-700 border-yellow-300';
+      case 'in-progress':
+        return 'bg-blue-100 text-blue-700 border-blue-300';
+      case 'completed':
+        return 'bg-green-100 text-green-700 border-green-300';
+      case 'extension-requested':
+        return 'bg-orange-100 text-orange-700 border-orange-300';
+      default:
+        return 'bg-gray-100 text-gray-700 border-gray-300';
+    }
+  };
+
+  const getPriorityColor = (priority) => {
+    switch (priority) {
+      case 'Critical':
+        return 'text-red-600';
+      case 'High':
+        return 'text-orange-600';
+      case 'Medium':
+        return 'text-yellow-600';
+      case 'Low':
+        return 'text-green-600';
+      default:
+        return 'text-gray-600';
+    }
+  };
+
+  const getTaskStats = () => {
+    return {
+      total: tasks.length,
+      pending: tasks.filter((t) => t.status === 'pending').length,
+      inProgress: tasks.filter((t) => t.status === 'in-progress').length,
+      completed: tasks.filter((t) => t.status === 'completed').length,
+    };
+  };
+
+  const filteredTasks =
+    filterStatus === 'all' ? tasks : tasks.filter((t) => t.status === filterStatus);
+
+  const stats = getTaskStats();
+
+  return (
+    <div className="w-full max-w-7xl mx-auto">
+      <div className="bg-white rounded-lg shadow-md p-4 sm:p-6 md:p-8">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 sm:mb-6 gap-3">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-semibold text-blue-600">Individual Tasks</h1>
+            <p className="text-gray-600 mt-1">Personal tasks not tied to any project • Assigned to: {currentUser}</p>
+          </div>
+        </div>
+
+        {/* Stats Cards */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-4 sm:mb-6">
+          <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
+            <p className="text-sm text-gray-600 mb-1">Total Tasks</p>
+            <p className="text-3xl font-bold text-blue-600">{stats.total}</p>
+          </div>
+          <div className="bg-gradient-to-br from-yellow-50 to-yellow-100 rounded-lg p-4 border border-yellow-200">
+            <p className="text-sm text-gray-600 mb-1">Pending</p>
+            <p className="text-3xl font-bold text-yellow-600">{stats.pending}</p>
+          </div>
+          <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
+            <p className="text-sm text-gray-600 mb-1">In Progress</p>
+            <p className="text-3xl font-bold text-purple-600">{stats.inProgress}</p>
+          </div>
+          <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4 border border-green-200">
+            <p className="text-sm text-gray-600 mb-1">Completed</p>
+            <p className="text-3xl font-bold text-green-600">{stats.completed}</p>
+          </div>
+        </div>
+
+        {/* Filter */}
+        <div className="mb-6">
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Filter by Status
+          </label>
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+            className="px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+          >
+            <option value="all">All Tasks</option>
+            <option value="pending">Pending</option>
+            <option value="in-progress">In Progress</option>
+            <option value="completed">Completed</option>
+            <option value="extension-requested">Extension Requested</option>
+          </select>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Tasks List */}
+          <div className="bg-gray-50 rounded-lg p-6">
+            <h2 className="text-xl font-medium text-gray-700 mb-4 flex items-center">
+              Individual Tasks
+              <span className="ml-2 bg-blue-500 text-white text-xs px-2 py-1 rounded-full">
+                {filteredTasks.length}
+              </span>
+            </h2>
+            <div className="space-y-3 max-h-[600px] overflow-y-auto">
+              {filteredTasks.length === 0 ? (
+                <p className="text-gray-500 text-sm">No tasks found</p>
+              ) : (
+                filteredTasks.map((task) => (
+                  <div
+                    key={task.id}
+                    onClick={() => handleTaskSelect(task)}
+                    className={`bg-white rounded-lg p-4 border-2 cursor-pointer transition-all hover:shadow-md ${
+                      selectedTask?.id === task.id
+                        ? 'border-blue-500'
+                        : 'border-gray-200'
+                    }`}
+                  >
+                    <div className="flex justify-between items-start mb-2">
+                      <h3 className="font-semibold text-gray-800 flex-1">{task.title}</h3>
+                      <span className={`text-xs font-semibold ${getPriorityColor(task.priority)}`}>
+                        {task.priority}
+                      </span>
+                    </div>
+                    <p className="text-sm text-gray-600 mb-3 line-clamp-2">
+                      {task.description}
+                    </p>
+                    <div className="flex items-center justify-between text-xs text-gray-600 mb-2">
+                      <span>👤 Assigned by: {task.assignedBy}</span>
+                      <span>📅 Due: {task.dueDate}</span>
+                    </div>
+                    <div className="mb-2">
+                      <span className="text-xs text-purple-600 font-medium">
+                        🎯 Personal Task (No Project)
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`inline-block px-2 py-1 rounded-full text-xs font-medium border ${getStatusColor(
+                            task.status
+                          )}`}
+                        >
+                          {task.status.replace('-', ' ').toUpperCase()}
+                        </span>
+                        {task.type === 'repetitive' && (
+                          <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-full">
+                            🔄 Repetitive
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        onClick={(e) => handleOpenTaskChat(task, e)}
+                        className="flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200 transition-colors text-xs"
+                        title="Open Task Chat"
+                      >
+                        💬 Chat
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Task Details & Actions */}
+          <div className="bg-gray-50 rounded-lg p-6">
+            {selectedTask ? (
+              <>
+                <h2 className="text-xl font-medium text-gray-700 mb-4">
+                  Task Details
+                </h2>
+                <div className="bg-white rounded-lg p-4 mb-4">
+                  <h3 className="text-lg font-semibold text-gray-800 mb-3">
+                    {selectedTask.title}
+                  </h3>
+                  <div className="space-y-2 text-sm">
+                    <div>
+                      <span className="font-medium text-gray-600">Description:</span>
+                      <p className="text-gray-800 mt-1 bg-gray-50 p-3 rounded">
+                        {selectedTask.description}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-600">Type:</span>
+                      <p className="text-gray-800">
+                        <span className="inline-block px-2 py-1 bg-purple-100 text-purple-700 rounded text-xs">
+                          🎯 Individual Task (No Project)
+                        </span>
+                      </p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-600">Assigned By:</span>
+                      <p className="text-gray-800">{selectedTask.assignedBy}</p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-600">Priority:</span>
+                      <span className={`ml-2 font-semibold ${getPriorityColor(selectedTask.priority)}`}>
+                        {selectedTask.priority}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-600">Start Date:</span>
+                      <p className="text-gray-800">{selectedTask.startDate}</p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-600">Due Date:</span>
+                      <p className="text-gray-800">{selectedTask.dueDate}</p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-600">Task Type:</span>
+                      <p className="text-gray-800 capitalize">{selectedTask.type}</p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-600">Status:</span>
+                      <span
+                        className={`ml-2 inline-block px-2 py-1 rounded-full text-xs font-medium border ${getStatusColor(
+                          selectedTask.status
+                        )}`}
+                      >
+                        {selectedTask.status.replace('-', ' ').toUpperCase()}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Task Chat Button */}
+                <div className="mb-4">
+                  <button
+                    onClick={() => setShowTaskChat(!showTaskChat)}
+                    className="w-full px-4 py-3 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-medium flex items-center justify-center gap-2"
+                  >
+                    💬 {showTaskChat ? 'Hide Task Chat' : 'Open Task Chat'}
+                  </button>
+                </div>
+
+                {/* Task Chat Interface */}
+                {showTaskChat && (
+                  <div className="bg-white rounded-lg p-4 border-2 border-blue-200 mb-4">
+                    <h3 className="text-lg font-semibold text-gray-800 mb-3 flex items-center gap-2">
+                      💬 Task Chat - {selectedTask.title}
+                    </h3>
+                    
+                    {/* Chat Messages */}
+                    <div className="bg-gray-50 rounded-lg p-3 mb-4 max-h-64 overflow-y-auto">
+                      {chatMessages.length === 0 ? (
+                        <p className="text-gray-500 text-sm text-center py-4">
+                          No messages yet. Start the conversation!
+                        </p>
+                      ) : (
+                        <div className="space-y-3">
+                          {chatMessages.map((message) => (
+                            <div key={message.id} className="bg-white rounded-lg p-3 shadow-sm">
+                              <div className="flex justify-between items-start mb-1">
+                                <span className="font-medium text-sm text-blue-600">
+                                  {message.sender}
+                                </span>
+                                <span className="text-xs text-gray-500">
+                                  {message.timestamp}
+                                </span>
+                              </div>
+                              <p className="text-sm text-gray-800">{message.text}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    
+                    {/* Message Input */}
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={newMessage}
+                        onChange={(e) => setNewMessage(e.target.value)}
+                        onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
+                        placeholder="Type your message..."
+                        className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      />
+                      <button
+                        onClick={handleSendMessage}
+                        disabled={!newMessage.trim()}
+                        className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        Send
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Action Buttons */}
+                <div className="space-y-3">
+                  {selectedTask.status === 'pending' && (
+                    <button
+                      onClick={handleStartTask}
+                      className="w-full px-4 py-3 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-medium"
+                    >
+                      ▶️ Start Task
+                    </button>
+                  )}
+
+                  {selectedTask.status === 'in-progress' && (
+                    <button
+                      onClick={handleCompleteTask}
+                      className="w-full px-4 py-3 bg-green-600 text-white rounded-md hover:bg-green-700 font-medium"
+                    >
+                      ✓ Mark as Completed
+                    </button>
+                  )}
+
+                  {(selectedTask.status === 'pending' || selectedTask.status === 'in-progress') && (
+                    <>
+                      <button
+                        onClick={() => setActionType(actionType === 'extension' ? '' : 'extension')}
+                        className="w-full px-4 py-3 bg-orange-600 text-white rounded-md hover:bg-orange-700 font-medium"
+                      >
+                        ⏰ Request Extension
+                      </button>
+
+                      {actionType === 'extension' && (
+                        <div className="bg-white rounded-lg p-4 space-y-3">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              New Due Date <span className="text-red-500">*</span>
+                            </label>
+                            <input
+                              type="date"
+                              value={extensionDate}
+                              onChange={(e) => setExtensionDate(e.target.value)}
+                              min={selectedTask.dueDate}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              Reason <span className="text-red-500">*</span>
+                            </label>
+                            <textarea
+                              value={actionNote}
+                              onChange={(e) => setActionNote(e.target.value)}
+                              rows="3"
+                              placeholder="Explain why you need an extension..."
+                              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => {
+                                setActionType('');
+                                setActionNote('');
+                                setExtensionDate('');
+                              }}
+                              className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-100"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              onClick={handleRequestExtension}
+                              className="flex-1 px-4 py-2 bg-orange-600 text-white rounded-md hover:bg-orange-700"
+                            >
+                              Submit Request
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      <button
+                        onClick={() => navigate('/member-query')}
+                        className="w-full px-4 py-3 bg-purple-600 text-white rounded-md hover:bg-purple-700 font-medium"
+                      >
+                        💬 Go to My Queries
+                      </button>
+                    </>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="flex items-center justify-center h-full text-gray-500">
+                <div className="text-center">
+                  <p className="text-lg mb-2">📋</p>
+                  <p>Select a task to view details and take actions</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex gap-4 justify-end mt-6 sm:mt-8">
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="w-full sm:w-auto px-6 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-100"
+          >
+            Back to Dashboard
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default IndividualTasks;
